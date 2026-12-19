@@ -51,12 +51,48 @@ export function drawHud(ctx, W, H, state, muted) {
   ctx.font = '700 15px system-ui, sans-serif';
   ctx.fillText(`${leg.name}   ·   ⏱ ${formatTimer(state.timerS)}`, W / 2, 63);
 
+  // Mission identity, leg 1 only: an elegant wordmark in the dawn sky the
+  // pilot flies under for the whole delta leg (absent later — the dawn
+  // palette and ground lanterns carry the name there). Real HUD, every run.
+  if (leg.id === 'delta' && state.mode === 'playing') {
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.shadowColor = 'rgba(255,238,205,0.85)';
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = '#22384c';
+    ctx.font = '900 43px system-ui, sans-serif';
+    try { ctx.letterSpacing = '3px'; } catch { /* older canvas */ }
+    ctx.fillText(GAME_TITLE, 34, 124);
+    try { ctx.letterSpacing = '6px'; } catch { /* older canvas */ }
+    ctx.font = '800 16px system-ui, sans-serif';
+    ctx.fillStyle = '#7a4a12';
+    ctx.fillText('DAWN MAIL RUN', 37, 150);
+    ctx.shadowBlur = 0;
+    // Gold rule with a lit lantern dot at each end, under the subtitle.
+    ctx.strokeStyle = 'rgba(184,110,20,0.9)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(37, 162); ctx.lineTo(318, 162); ctx.stroke();
+    for (const lx of [37, 318]) {
+      const glow = ctx.createRadialGradient(lx, 162, 0, lx, 162, 13);
+      glow.addColorStop(0, 'rgba(255,205,84,0.95)');
+      glow.addColorStop(1, 'rgba(255,205,84,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(lx, 162, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff0b3';
+      ctx.beginPath(); ctx.arc(lx, 162, 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(146,84,16,0.9)';
+      ctx.lineWidth = 1.4; ctx.stroke();
+    }
+    try { ctx.letterSpacing = '0px'; } catch { /* older canvas */ }
+    ctx.restore();
+  }
+
   // Bottom-left: flares + boost. Bottom-right: mute + pause hint.
   pill(ctx, 16, H - 56, 196, 42);
   ctx.textAlign = 'left';
   ctx.fillStyle = '#ffffff';
-  ctx.font = '700 14px system-ui, sans-serif';
-  ctx.fillText(`✦ Flares ${'●'.repeat(state.flaresLeft)}${'○'.repeat(3 - state.flaresLeft)}`, 30, H - 37);
+  ctx.font = '700 13.5px system-ui, sans-serif';
+  ctx.fillText(`✦ Flares +time ${'●'.repeat(state.flaresLeft)}${'○'.repeat(3 - state.flaresLeft)}`, 28, H - 37);
   ctx.fillStyle = 'rgba(255,255,255,0.35)';
   ctx.fillRect(30, H - 28, 150, 6);
   ctx.fillStyle = '#ffd76a';

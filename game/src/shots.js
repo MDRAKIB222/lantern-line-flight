@@ -8,9 +8,9 @@ import { lanternRings } from './config.js';
 const SHOT_STATES = {
   // Cover: river delta, banked left toward lantern 3 over the channels.
   1: {
-    ringIndex: 2, z: lanternRings[2].z - 330, x: lanternRings[2].x + 18,
+    ringIndex: 2, z: lanternRings[2].z - 300, x: lanternRings[2].x + 6,
     altFt: 850, speedKt: 96, headingDeg: 42, timerS: 98,
-    bankDeg: -15, pitch: 0.08, throttle: 0.66, flaresLeft: 3,
+    bankDeg: -11, pitch: 0.08, throttle: 0.66, flaresLeft: 3,
     boost01: 0.85, windKt: 0, timeS: 24, elapsedS: 43, propAngle: 1.1,
   },
   // Rust canyon, banked hard right between the spires toward lantern 6.

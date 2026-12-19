@@ -3,7 +3,10 @@
 // alpine slopes, the coastal runway, golden lantern rings, scenery and the
 // white-and-red floatplane in chase view. Zero dependencies, deterministic.
 import { coastalRunway, lanternRings, legAtZ, legIndexAtZ, terrainLegs } from './config.js';
-import { groundColourAt, hash01, sceneryObjects } from './terrainLegs.js';
+import {
+  alpineLakeCentreX, canyonRiverCentreX, deltaRiverCentreX,
+  groundColourAt, hash01, sceneryObjects,
+} from './terrainLegs.js';
 
 const FT_PER_M = 3.28084;
 
@@ -48,7 +51,7 @@ export function createRenderer(canvas) {
 
   // Camera: behind and above the floatplane, horizon a little above middle.
   function projector(state) {
-    const horizonY = H * 0.39 + state.pitch * H * 0.085;
+    const horizonY = H * 0.43 + state.pitch * H * 0.085;
     const focal = H * 1.18;
     return {
       horizonY,
@@ -66,24 +69,40 @@ export function createRenderer(canvas) {
   }
 
   function drawSky(state, pal, horizonY) {
-    const grad = ctx.createLinearGradient(0, 0, 0, horizonY * 1.25);
+    // Dawn, every leg: blue-violet zenith melting through peach to an amber
+    // horizon — never midday blue, never dark. The scene stays brightest.
+    const grad = ctx.createLinearGradient(0, 0, 0, horizonY * 1.12);
     grad.addColorStop(0, pal.skyTop);
-    grad.addColorStop(0.55, pal.skyMid);
-    grad.addColorStop(1, pal.skyLow);
+    grad.addColorStop(0.42, pal.skyMid);
+    grad.addColorStop(0.78, pal.skyLow);
+    grad.addColorStop(1, '#ffb36b');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
-    // Low dawn sun, upper right, with a soft glare the scene stays brighter than.
-    const sunX = W * 0.79; const sunY = H * 0.16;
-    const glow = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, H * 0.42);
-    glow.addColorStop(0, 'rgba(255,246,205,0.95)');
-    glow.addColorStop(0.18, 'rgba(255,232,170,0.55)');
-    glow.addColorStop(1, 'rgba(255,232,170,0)');
+    // Low sun just above the horizon, right of the route, peach glare.
+    const sunX = W * 0.79; const sunY = horizonY - H * 0.075;
+    const glow = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, H * 0.58);
+    glow.addColorStop(0, 'rgba(255,240,190,0.98)');
+    glow.addColorStop(0.16, 'rgba(255,205,130,0.72)');
+    glow.addColorStop(0.45, 'rgba(255,170,105,0.34)');
+    glow.addColorStop(1, 'rgba(255,170,105,0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, W, horizonY * 1.3);
+    ctx.fillRect(0, 0, W, horizonY * 1.35);
     ctx.beginPath();
-    ctx.arc(sunX, sunY, H * 0.035, 0, Math.PI * 2);
-    ctx.fillStyle = '#fff8dc';
+    ctx.arc(sunX, sunY, H * 0.046, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff6d8';
     ctx.fill();
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, H * 0.046, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,190,110,0.8)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // Warm band hugging the whole horizon so dawn reads across the frame.
+    const band = ctx.createLinearGradient(0, horizonY - H * 0.16, 0, horizonY + H * 0.05);
+    band.addColorStop(0, 'rgba(255,180,110,0)');
+    band.addColorStop(0.75, 'rgba(255,176,102,0.38)');
+    band.addColorStop(1, 'rgba(255,160,90,0.30)');
+    ctx.fillStyle = band;
+    ctx.fillRect(0, horizonY - H * 0.16, W, H * 0.21);
     drawClouds(state);
   }
 
@@ -94,13 +113,13 @@ export function createRenderer(canvas) {
       const cx = drift * W;
       const cy = H * (0.04 + hash01(i, 92) * 0.17);
       const s = H * (0.02 + hash01(i, 93) * 0.032);
-      ctx.fillStyle = 'rgba(255,252,246,0.82)';
+      ctx.fillStyle = 'rgba(255,241,226,0.88)';
       for (const [ox, oy, r] of [[0, 0, 1], [-1.15, 0.18, 0.72], [1.1, 0.16, 0.78], [0.35, -0.34, 0.66]]) {
         ctx.beginPath();
         ctx.ellipse(cx + ox * s * 1.7, cy + oy * s, r * s * 1.9, r * s * 0.62, 0, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = 'rgba(255,214,170,0.35)';
+      ctx.fillStyle = 'rgba(255,178,128,0.55)';
       ctx.beginPath();
       ctx.ellipse(cx, cy + s * 0.42, s * 2.5, s * 0.3, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -148,6 +167,26 @@ export function createRenderer(canvas) {
           ctx.fill();
         }
       }
+      // Pine treeline + dawn mist band on the far shore, so the horizon is
+      // a place, not an empty pale stripe.
+      ctx.beginPath();
+      ctx.moveTo(-40, horizonY + 18);
+      for (let i = 0; i <= 64; i += 1) {
+        const px = -40 + (W + 80) * (i / 64);
+        const th = H * (0.042 + hash01(i, 23) * 0.036);
+        ctx.lineTo(px, horizonY + 18 - th);
+        ctx.lineTo(px + (W / 64) * 0.5, horizonY + 14);
+      }
+      ctx.lineTo(W + 40, horizonY + 18);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(24,66,44,0.96)';
+      ctx.fill();
+      const mistBand = ctx.createLinearGradient(0, horizonY - H * 0.05, 0, horizonY + H * 0.07);
+      mistBand.addColorStop(0, 'rgba(255,214,170,0)');
+      mistBand.addColorStop(0.55, 'rgba(255,214,170,0.34)');
+      mistBand.addColorStop(1, 'rgba(255,214,170,0)');
+      ctx.fillStyle = mistBand;
+      ctx.fillRect(0, horizonY - H * 0.05, W, H * 0.12);
     } else if (leg.id === 'canyon') {
       // Flat-topped rust mesas.
       for (const [base, amp, fill] of [[horizonY + 6, H * 0.12, '#c07a52'], [horizonY + 12, H * 0.08, '#a85f3c']]) {
@@ -170,7 +209,7 @@ export function createRenderer(canvas) {
       }
     } else {
       // Delta / coast: low misty hills.
-      for (const [base, amp, fill] of [[horizonY + 5, H * 0.075, 'rgba(122,166,138,0.75)'], [horizonY + 10, H * 0.045, 'rgba(96,150,112,0.9)']]) {
+      for (const [base, amp, fill] of [[horizonY + 5, H * 0.075, 'rgba(128,158,124,0.82)'], [horizonY + 10, H * 0.045, 'rgba(88,138,96,0.95)']]) {
         ctx.beginPath();
         ctx.moveTo(-40, base);
         for (let i = 0; i <= 24; i += 1) {
@@ -200,7 +239,7 @@ export function createRenderer(canvas) {
       const dzNear = rows[r]; const dzFar = rows[r + 1];
       const wzNear = state.z + dzNear; const wzFar = state.z + dzFar;
       const rowLeg = leg; // terrain continues to the horizon on this leg
-      const fogA = Math.max(0, Math.min(0.66, (dzFar - 620) / 3000));
+      const fogA = Math.max(0, Math.min(0.26, (dzFar - 620) / 4200));
       for (let c = 0; c < cols; c += 1) {
         const f0 = c / cols * 2 - 1; const f1 = (c + 1) / cols * 2 - 1;
         const wxNear0 = state.x + f0 * dzNear * 1.3;
@@ -218,7 +257,11 @@ export function createRenderer(canvas) {
         ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
         ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y);
         ctx.closePath();
-        const cellColour = groundColourAt(rowLeg.id, wxMid, (wzNear + wzFar) / 2);
+        // Far alpine rows are lake to the treeline, not snowfield mosaic:
+        // at that range the shore/snow bands compress into a pale stripe.
+        const cellColour = rowLeg.id === 'alpine' && dzFar > 1700
+          ? (hash01(Math.floor(wxMid / 220), Math.floor(wzFar / 220)) < 0.5 ? '#3d7ca8' : '#4a8ab5')
+          : groundColourAt(rowLeg.id, wxMid, (wzNear + wzFar) / 2);
         ctx.fillStyle = cellColour;
         ctx.fill();
         const shade = hash01(Math.floor(wxMid / 110), Math.floor((wzNear + wzFar) / 220));
@@ -259,12 +302,12 @@ export function createRenderer(canvas) {
       }
     }
     // Mist band hugging the horizon.
-    const mist = ctx.createLinearGradient(0, proj.horizonY - H * 0.03, 0, proj.horizonY + H * 0.24);
-    mist.addColorStop(0, `${leg.fog}0.58)`);
-    mist.addColorStop(0.45, `${leg.fog}0.34)`);
+    const mist = ctx.createLinearGradient(0, proj.horizonY - H * 0.03, 0, proj.horizonY + H * 0.15);
+    mist.addColorStop(0, `${leg.fog}0.22)`);
+    mist.addColorStop(0.45, `${leg.fog}0.10)`);
     mist.addColorStop(1, `${leg.fog}0)`);
     ctx.fillStyle = mist;
-    ctx.fillRect(0, proj.horizonY - H * 0.03, W, H * 0.27);
+    ctx.fillRect(0, proj.horizonY - H * 0.03, W, H * 0.18);
   }
 
   // Vertical faces: canyon walls and alpine slopes framing the route.
@@ -320,7 +363,7 @@ export function createRenderer(canvas) {
   }
 
   function drawRunway(state, proj) {
-    if (state.z > coastalRunway.zEnd + 200 || state.z < coastalRunway.zStart - 3200) return;
+    if (legAtZ(state.z).id !== 'coast' || state.z > coastalRunway.zEnd + 200) return;
     const { zStart, zEnd, x, halfWidthM, altFt } = coastalRunway;
     const quad = (x0, x1, z0, z1, fill) => {
       const p0 = proj.project(x0, altFt, z0); const p1 = proj.project(x1, altFt, z0);
@@ -412,6 +455,122 @@ export function createRenderer(canvas) {
         ctx.lineWidth = Math.max(1, br * 0.26);
         ctx.stroke();
       }
+    }
+  }
+
+
+  // Smooth river ribbons over the ground grid: a winding banked channel
+  // with sun glints reads as water at a glance, where grid cells read as
+  // mosaic. Delta main + branch, the canyon river, the coastal foam line.
+  function drawRiverRibbon(state, proj, centreFn, halfW, floorFt, bank, water) {
+    const pts = [];
+    for (let i = 0; i <= 30; i += 1) {
+      const dz = 36 * Math.pow(1.155, i); // 36 m … ~2.7 km
+      const wz = state.z + dz;
+      pts.push({ wz, cx: centreFn(wz), dz });
+    }
+    const strip = (w, fill) => {
+      ctx.beginPath();
+      let started = false;
+      for (const pt of pts) {
+        const q = proj.project(pt.cx - w, floorFt, pt.wz);
+        if (!q) continue;
+        if (!started) { ctx.moveTo(q.x, q.y); started = true; } else ctx.lineTo(q.x, q.y);
+      }
+      for (let i = pts.length - 1; i >= 0; i -= 1) {
+        const q = proj.project(pts[i].cx + w, floorFt, pts[i].wz);
+        if (q) ctx.lineTo(q.x, q.y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    };
+    if (bank) strip(halfW * 1.28, bank);
+    strip(halfW, water);
+    // Sun glints: short warm streaks across the current.
+    for (let i = 2; i < pts.length - 1; i += 2) {
+      const pt = pts[i];
+      if (pt.dz > 1500) break;
+      const g = hash01(Math.floor(pt.wz / 90), 57);
+      if (g < 0.3) continue;
+      const off = (g - 0.5) * halfW * 1.1;
+      const a = proj.project(pt.cx + off - halfW * 0.3, floorFt, pt.wz);
+      const b = proj.project(pt.cx + off + halfW * 0.3, floorFt, pt.wz);
+      if (!a || !b) continue;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = `rgba(255,240,200,${(0.35 + g * 0.4).toFixed(2)})`;
+      ctx.lineWidth = Math.max(1, Math.min(3, 320 / pt.dz));
+      ctx.stroke();
+    }
+  }
+
+  function drawWaterways(state, proj) {
+    const leg = legAtZ(state.z);
+    if (leg.id === 'delta') {
+      drawRiverRibbon(state, proj, deltaRiverCentreX,
+        80, 0, 'rgba(232,217,160,0.9)', 'rgba(38,172,160,0.94)');
+    } else if (leg.id === 'canyon') {
+      drawRiverRibbon(state, proj, canyonRiverCentreX,
+        34, 620, 'rgba(230,193,136,0.9)', 'rgba(42,168,156,0.94)');
+    }
+  }
+
+  // Lit lanterns along the route itself — the line the game is named for,
+  // in every frame: river-bank posts, canyon floor edges, lake buoys and
+  // shore posts, coastal strip posts. Deterministic spacing, far to near.
+  function drawRouteLanterns(state, proj) {
+    const leg = legAtZ(state.z);
+    const routes = {
+      delta: { centre: deltaRiverCentreX, off: 98, floorFt: 0, postFt: 28, reflect: true },
+      canyon: { centre: canyonRiverCentreX, off: 56, floorFt: 620, postFt: 28, reflect: true },
+      alpine: { centre: alpineLakeCentreX, off: 150, floorFt: 2580, postFt: 12, reflect: false, spacing: 240 },
+      coast: { centre: () => 0, off: 66, floorFt: 0, postFt: 26, reflect: false },
+    };
+    const route = routes[leg.id];
+    if (!route) return;
+    const spacing = route.spacing || 150;
+    const first = Math.ceil((state.z + 60) / spacing) * spacing;
+    const posts = [];
+    for (let wz = first; wz < state.z + 1750; wz += spacing) {
+      if (legAtZ(wz).id !== leg.id) continue;
+      for (const side of [-1, 1]) {
+        posts.push({ wz, x: route.centre(wz) + side * route.off, side });
+      }
+      // Alpine shore posts too, far out on the pine shore.
+      if (leg.id === 'alpine') {
+        for (const side of [-1, 1]) {
+          posts.push({ wz: wz + 75, x: alpineLakeCentreX(wz) + side * 468, side });
+        }
+      }
+    }
+    posts.sort((a, b) => b.wz - a.wz);
+    for (const post of posts) {
+      const base = proj.project(post.x, route.floorFt, post.wz);
+      const top = proj.project(post.x, route.floorFt + route.postFt, post.wz);
+      if (!base || !top || base.x < -60 || base.x > W + 60) continue;
+      const r = Math.max(2.4, Math.min(6.2, 3.4 * base.scale));
+      if (route.postFt > 20) {
+        ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y);
+        ctx.strokeStyle = 'rgba(74,52,34,0.85)';
+        ctx.lineWidth = Math.max(1, r * 0.32);
+        ctx.stroke();
+      }
+      if (route.reflect) {
+        ctx.beginPath();
+        ctx.ellipse(base.x, base.y + r * 0.9, r * 0.85, r * 1.9, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,196,84,0.30)';
+        ctx.fill();
+      }
+      const glow = ctx.createRadialGradient(top.x, top.y, 0, top.x, top.y, r * 4.2);
+      glow.addColorStop(0, 'rgba(255,208,92,0.92)');
+      glow.addColorStop(1, 'rgba(255,208,92,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(top.x, top.y, r * 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff3c0';
+      ctx.beginPath(); ctx.arc(top.x, top.y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(146,84,16,0.9)';
+      ctx.lineWidth = Math.max(1, r * 0.26);
+      ctx.stroke();
     }
   }
 
@@ -533,12 +692,12 @@ export function createRenderer(canvas) {
     ctx.strokeStyle = '#fff0b3';
     ctx.stroke();
     // Lantern bulbs strung around the hoop.
-    const bulbs = r < 30 ? 0 : 14;
+    const bulbs = r < 15 ? 0 : r < 34 ? 10 : 14;
     for (let i = 0; i < bulbs; i += 1) {
       const a = (i / bulbs) * Math.PI * 2 + 0.22;
       const bx = centre.x + Math.cos(a) * rr;
       const by = centre.y + Math.sin(a) * rr;
-      const br = Math.max(3, rr * 0.115);
+      const br = Math.max(2.4, rr * 0.13);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.beginPath(); ctx.arc(bx, by, br * 2.7, 0, Math.PI * 2);
@@ -571,9 +730,10 @@ export function createRenderer(canvas) {
   function drawDepthOverlay(state, proj) {
     const grad = ctx.createLinearGradient(0, proj.horizonY, 0, H);
     const leg = legAtZ(state.z);
-    grad.addColorStop(0, `${leg.fog}0.22)`);
-    grad.addColorStop(0.42, `${leg.fog}0)`);
-    grad.addColorStop(1, 'rgba(26,46,28,0.20)');
+    grad.addColorStop(0, `${leg.fog}0.12)`);
+    grad.addColorStop(0.35, 'rgba(255,190,120,0.10)');
+    grad.addColorStop(0.62, `${leg.fog}0)`);
+    grad.addColorStop(1, 'rgba(30,46,28,0.18)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, proj.horizonY, W, H - proj.horizonY);
   }
@@ -588,7 +748,7 @@ export function createRenderer(canvas) {
     const alpha = 0.35 - t * 0.15;
     const w = (W * 0.30) * (1 - t * 0.30);
     const cx = W / 2 - W * (0.045 + t * 0.045);
-    const cy = H * (0.905 - t * 0.012);
+    const cy = H * (0.868 - t * 0.012);
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(state.bankDeg * Math.PI / 180 * 0.55);
@@ -624,8 +784,10 @@ export function createRenderer(canvas) {
     drawDistantRange(state, proj.horizonY);
     drawGround(state, pal, proj);
     drawSideFaces(state, proj);
+    drawWaterways(state, proj);
     drawDepthOverlay(state, proj);
     drawRunway(state, proj);
+    drawRouteLanterns(state, proj);
     drawScenery(state, proj);
     // Lantern reflection streak on the alpine lake.
     if (legAtZ(state.z).id === 'alpine' && lanternRings[state.ringIndex]) {
@@ -646,6 +808,10 @@ export function createRenderer(canvas) {
     for (let i = Math.min(lanternRings.length - 1, state.ringIndex + 1);
       i >= state.ringIndex; i -= 1) {
       if (lanternRings[i].z - state.z > 2400) continue;
+      // The ring beyond only within the same leg: across a leg boundary it
+      // projects far off the route line and reads as an artifact, not depth.
+      if (i > state.ringIndex && lanternRings[state.ringIndex]
+        && lanternRings[i].leg !== lanternRings[state.ringIndex].leg) continue;
       drawRing(state, proj, lanternRings[i], i === state.ringIndex);
     }
     drawParticles(state, proj);
@@ -666,8 +832,8 @@ export function createRenderer(canvas) {
 export function drawFloatplane(ctx, W, H, state) {
   const bob = Math.sin(state.timeS * 2.1) * H * 0.006;
   const cx = W / 2;
-  const cy = H * 0.715 + bob;
-  const s = Math.min(W, H * 1.55) / 1360; // unit scale: wingspan ~372 units
+  const cy = H * (0.662 - state.pitch * 0.16) + bob;
+  const s = Math.min(W, H * 1.55) / 1290; // unit scale: wingspan ~372 units
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(state.bankDeg * Math.PI / 180 * 0.92);
@@ -849,11 +1015,14 @@ export function drawFloatplane(ctx, W, H, state) {
   }
   // Mail satchel stripe on the rear deck.
   ctx.fillStyle = '#f5a623';
-  ctx.fillRect(-13, 34, 26, 12);
-  ctx.fillStyle = '#8a5a12';
-  ctx.font = 'bold 10px system-ui, sans-serif';
+  ctx.fillRect(-18, 16, 36, 17);
+  ctx.strokeStyle = 'rgba(138,90,18,0.8)';
+  ctx.lineWidth = 1.6;
+  ctx.strokeRect(-18, 16, 36, 17);
+  ctx.fillStyle = '#6e4308';
+  ctx.font = '900 13px system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('MAIL', 0, 44);
+  ctx.fillText('MAIL', 0, 29);
 
   // Tailplane + red fin.
   ctx.beginPath();
@@ -882,11 +1051,11 @@ export function drawFloatplane(ctx, W, H, state) {
 
   // Propeller: translucent disc, three blurred blades, red cowl + spinner.
   ctx.beginPath();
-  ctx.ellipse(0, -92, 66, 14, 0, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(58,72,82,0.34)';
+  ctx.ellipse(0, -92, 80, 17, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(46,60,72,0.42)';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(52,66,76,0.68)';
-  ctx.lineWidth = 3.4;
+  ctx.strokeStyle = 'rgba(40,54,66,0.85)';
+  ctx.lineWidth = 4.2;
   ctx.stroke();
   ctx.save();
   ctx.translate(0, -92);
@@ -896,11 +1065,16 @@ export function drawFloatplane(ctx, W, H, state) {
     ctx.rotate(state.propAngle + (i * Math.PI * 2) / 3);
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(14, -34, 6, -80);
-    ctx.quadraticCurveTo(0, -88, -6, -80);
-    ctx.quadraticCurveTo(-14, -34, 0, 0);
+    ctx.quadraticCurveTo(17, -38, 8, -94);
+    ctx.quadraticCurveTo(0, -104, -8, -94);
+    ctx.quadraticCurveTo(-17, -38, 0, 0);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(40,50,58,0.80)';
+    ctx.fillStyle = 'rgba(32,42,52,0.88)';
+    ctx.fill();
+    ctx.beginPath(); // yellow blade tip, readable at a glance
+    ctx.moveTo(-7, -82); ctx.lineTo(7, -82); ctx.lineTo(4, -98); ctx.lineTo(-4, -98);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(245,180,40,0.92)';
     ctx.fill();
     ctx.restore();
   }

@@ -22,23 +22,23 @@ export const LANDING_MAX_DESCENT_FT_S = 20;
 export const terrainLegs = [
   {
     id: 'delta', name: 'River Delta', fromZ: -400, toZ: 2200, floorFt: 0, headingDeg: 42,
-    skyTop: '#7ec8e8', skyMid: '#cfe9e2', skyLow: '#ffd9a3', sun: '#fff3c4',
-    fog: 'rgba(255,224,178,', groundFar: '#9fc98a',
+    skyTop: '#5d89bd', skyMid: '#e9b58c', skyLow: '#ffc978', sun: '#fff3c4',
+    fog: 'rgba(255,198,142,', groundFar: '#a9bd7d',
   },
   {
     id: 'canyon', name: 'Rust Canyon', fromZ: 2200, toZ: 4300, floorFt: 620, headingDeg: 118,
-    skyTop: '#6fb6e8', skyMid: '#bfe0ea', skyLow: '#ffe3b0', sun: '#fff6cf',
-    fog: 'rgba(255,214,170,', groundFar: '#c47a4e',
+    skyTop: '#5a80b2', skyMid: '#edb287', skyLow: '#ffd27d', sun: '#fff6cf',
+    fog: 'rgba(255,196,140,', groundFar: '#c47a4e',
   },
   {
     id: 'alpine', name: 'Alpine Lake', fromZ: 4300, toZ: 6500, floorFt: 2580, headingDeg: 286,
-    skyTop: '#5fa8e0', skyMid: '#a8d4ee', skyLow: '#eaf4f2', sun: '#ffffff',
-    fog: 'rgba(220,238,248,', groundFar: '#7fae8e',
+    skyTop: '#537cae', skyMid: '#e2b49b', skyLow: '#ffd9a0', sun: '#fff6cf',
+    fog: 'rgba(238,214,190,', groundFar: '#4a7fa8',
   },
   {
     id: 'coast', name: 'Coastal Strip', fromZ: 6500, toZ: 9800, floorFt: 0, headingDeg: 90,
-    skyTop: '#74bde6', skyMid: '#c4e6ec', skyLow: '#ffdfae', sun: '#fff3c4',
-    fog: 'rgba(255,226,184,', groundFar: '#a8c98a',
+    skyTop: '#5c8ab8', skyMid: '#efb98d', skyLow: '#ffcf87', sun: '#fff3c4',
+    fog: 'rgba(255,200,145,', groundFar: '#a9bd7d',
   },
 ];
 

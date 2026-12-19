@@ -42,7 +42,9 @@ export function groundColourAt(legId, x, z) {
       const band = Math.floor((ax * 0.9 + z * 0.22) / 52);
       return CANYON_STRATA[Math.abs(band) % CANYON_STRATA.length];
     }
-    if (Math.abs(x - canyonRiverCentreX(z)) < 36) return h < 0.5 ? '#2fa8a0' : '#37b3a6';
+    const riverD = Math.abs(x - canyonRiverCentreX(z));
+    if (riverD < 36) return h < 0.5 ? '#2fa8a0' : '#37b3a6';
+    if (riverD < 56) return h < 0.5 ? '#e6c188' : '#dbaf74'; // wet sandy bank
     return h < 0.45 ? '#d9a05f' : h < 0.8 ? '#cf9250' : '#c28247';
   }
   if (legId === 'alpine') {
