@@ -22,6 +22,25 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// LANTERN LINE — Dawn Mail Run: this entry's own manifest, kept beside the hand-in code so the
+// run log names exactly what is being submitted. Four legs, three lantern rings per leg, twelve
+// rings in all; the leg-end checkpoints therefore land on rings 3, 6, 9 and 12.
+const ENTRY = {
+  title: 'LANTERN LINE — Dawn Mail Run',
+  bounty: 'best-flight-game-20261219-1200',
+  legs: ['River Delta', 'Canyon', 'Alpine Lake', 'Coastal Landing'] as const,
+  ringsPerLeg: 3,
+} as const;
+const totalRings = ENTRY.legs.length * ENTRY.ringsPerLeg;
+const checkpoints = ENTRY.legs.map((_, i) => (i + 1) * ENTRY.ringsPerLeg);
+if (totalRings !== 12 || checkpoints.join('-') !== '3-6-9-12') {
+  throw new Error(`${ENTRY.title}: ring manifest does not reconcile (${totalRings} rings, checkpoints ${checkpoints.join('-')})`);
+}
+console.log(
+  `${ENTRY.title} [${ENTRY.bounty}]: ${ENTRY.legs.length} legs (${ENTRY.legs.join(' → ')}), ` +
+  `${totalRings} lantern rings, checkpoints at rings ${checkpoints.join('-')}; handing in game/ + screenshots/.`,
+);
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
