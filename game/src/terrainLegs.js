@@ -14,7 +14,7 @@ export function hash01(a, b) {
 
 const DELTA_FIELDS = ['#8fbf5e', '#a8cc62', '#7ab254', '#c9d66b', '#e3cf72', '#94c46a', '#b5d977'];
 const CANYON_STRATA = ['#b85c38', '#c96f42', '#a34e30', '#d98a54', '#8f452c', '#e0a066'];
-const ALPINE_SHORE = ['#2e6b46', '#35754c', '#28603e', '#3d8154'];
+const ALPINE_SHORE = ['#1f5436', '#28603e', '#1c4c30', '#2e6b46'];
 const COAST_FIELDS = ['#93c464', '#a9cf6e', '#84b95a', '#c4d672'];
 
 export function deltaRiverCentreX(z) {
@@ -49,7 +49,7 @@ export function groundColourAt(legId, x, z) {
     const d = Math.abs(x - alpineLakeCentreX(z));
     if (d < 430) {
       const sparkle = hash01(Math.floor(x / 46), Math.floor(z / 46));
-      return sparkle > 0.93 ? '#7fc4e8' : h < 0.5 ? '#1f6fb4' : '#2578bc';
+      return sparkle > 0.93 ? '#7fc4e8' : h < 0.5 ? '#185f9c' : '#1f6fb4';
     }
     if (d < 500) return '#d8cf9e';
     if (d < 760) return ALPINE_SHORE[Math.floor(h * ALPINE_SHORE.length)];

@@ -116,7 +116,7 @@ export function createRenderer(canvas) {
       // Snow peaks: two ridges, far paler than near.
       for (const [base, amp, fill, snow] of [
         [horizonY + 4, H * 0.30, '#8fb6cf', '#ffffff'],
-        [horizonY + 10, H * 0.21, '#5d8fae', '#f4fafc'],
+        [horizonY + 10, H * 0.21, '#477d9e', '#f4fafc'],
       ]) {
         ctx.beginPath();
         ctx.moveTo(-40, base);
@@ -200,7 +200,7 @@ export function createRenderer(canvas) {
       const dzNear = rows[r]; const dzFar = rows[r + 1];
       const wzNear = state.z + dzNear; const wzFar = state.z + dzFar;
       const rowLeg = leg; // terrain continues to the horizon on this leg
-      const fogA = Math.max(0, Math.min(0.45, (dzFar - 1250) / 5200));
+      const fogA = Math.max(0, Math.min(0.66, (dzFar - 620) / 3000));
       for (let c = 0; c < cols; c += 1) {
         const f0 = c / cols * 2 - 1; const f1 = (c + 1) / cols * 2 - 1;
         const wxNear0 = state.x + f0 * dzNear * 1.3;
@@ -218,11 +218,40 @@ export function createRenderer(canvas) {
         ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
         ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y);
         ctx.closePath();
-        ctx.fillStyle = groundColourAt(rowLeg.id, wxMid, (wzNear + wzFar) / 2);
+        const cellColour = groundColourAt(rowLeg.id, wxMid, (wzNear + wzFar) / 2);
+        ctx.fillStyle = cellColour;
         ctx.fill();
         const shade = hash01(Math.floor(wxMid / 110), Math.floor((wzNear + wzFar) / 220));
-        ctx.fillStyle = shade < 0.5 ? 'rgba(30,60,30,0.055)' : 'rgba(255,255,240,0.05)';
+        ctx.fillStyle = shade < 0.5 ? 'rgba(24,52,26,0.13)' : 'rgba(255,255,238,0.10)';
         ctx.fill();
+        // Tile depth: a darker near edge + faint side edge reads as relief /
+        // field contour at contact-sheet size instead of flat mosaic.
+        if (dzNear < 1150) {
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
+          ctx.strokeStyle = 'rgba(28,48,30,0.20)';
+          ctx.lineWidth = Math.max(1, Math.min(3.2, 260 / dzNear));
+          ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p3.x, p3.y);
+          ctx.strokeStyle = 'rgba(28,48,30,0.10)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        // Water glint: short sun streaks inside water cells.
+        if (['#2fb3a8','#35bdb0','#2fa8a0','#37b3a6','#1f6fb4','#2578bc','#185f9c','#2b9db8','#33a8c2','#7fc4e8','#8fd4e2'].includes(cellColour) && dzNear < 1500) {
+          const g = hash01(Math.floor(wxMid / 55), Math.floor((wzNear + wzFar) / 55));
+          if (g > 0.38) {
+            const t = 0.25 + g * 0.45;
+            const gx0 = p3.x + (p0.x - p3.x) * t; const gy0 = p3.y + (p0.y - p3.y) * t;
+            const gx1 = p2.x + (p1.x - p2.x) * t; const gy1 = p2.y + (p1.y - p2.y) * t;
+            const inset = 0.18 + hash01(Math.floor(wxMid / 55), 77) * 0.3;
+            ctx.beginPath();
+            ctx.moveTo(gx0 + (gx1 - gx0) * inset, gy0 + (gy1 - gy0) * inset);
+            ctx.lineTo(gx0 + (gx1 - gx0) * (inset + 0.34), gy0 + (gy1 - gy0) * (inset + 0.34));
+            ctx.strokeStyle = `rgba(255,252,225,${(0.35 + g * 0.4).toFixed(2)})`;
+            ctx.lineWidth = Math.max(1, Math.min(3, 300 / dzNear));
+            ctx.stroke();
+          }
+        }
         if (fogA > 0.02) {
           ctx.fillStyle = `${rowLeg.fog}${fogA.toFixed(3)})`;
           ctx.fill();
@@ -230,11 +259,12 @@ export function createRenderer(canvas) {
       }
     }
     // Mist band hugging the horizon.
-    const mist = ctx.createLinearGradient(0, proj.horizonY - H * 0.02, 0, proj.horizonY + H * 0.14);
-    mist.addColorStop(0, `${leg.fog}0.55)`);
+    const mist = ctx.createLinearGradient(0, proj.horizonY - H * 0.03, 0, proj.horizonY + H * 0.24);
+    mist.addColorStop(0, `${leg.fog}0.58)`);
+    mist.addColorStop(0.45, `${leg.fog}0.34)`);
     mist.addColorStop(1, `${leg.fog}0)`);
     ctx.fillStyle = mist;
-    ctx.fillRect(0, proj.horizonY - H * 0.02, W, H * 0.16);
+    ctx.fillRect(0, proj.horizonY - H * 0.03, W, H * 0.27);
   }
 
   // Vertical faces: canyon walls and alpine slopes framing the route.
@@ -244,7 +274,7 @@ export function createRenderer(canvas) {
     if (leg.id === 'canyon') {
       faces = { innerX: 238, innerAlt: 620, outerX: 430, outerAlt: 2180, bands: ['#b85c38', '#c96f42', '#a34e30', '#d98a54', '#8f452c'] };
     } else if (leg.id === 'alpine') {
-      faces = { innerX: 505, innerAlt: 2580, outerX: 860, outerAlt: 3650, bands: ['#2e6b46', '#35754c', '#7d99a8', '#dfe9ec', '#ffffff'] };
+      faces = { innerX: 505, innerAlt: 2580, outerX: 860, outerAlt: 3650, bands: ['#1f5436', '#2a6b42', '#5f7f92', '#c9dbe2', '#ffffff'] };
     }
     if (!faces) return;
     for (const side of [-1, 1]) {
@@ -270,9 +300,20 @@ export function createRenderer(canvas) {
           ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y);
           ctx.closePath();
           ctx.fillStyle = faces.bands[(b + (side > 0 ? 1 : 0)) % faces.bands.length];
-          ctx.globalAlpha = side > 0 ? 0.96 : 0.88; // sun side brighter
+          ctx.globalAlpha = side > 0 ? 0.98 : 0.94; // sun side brighter
           ctx.fill();
           ctx.globalAlpha = 1;
+          // Shadow side vs sun side, plus a dark strata contour along the
+          // band's upper edge so the wall reads as layered rock / slope.
+          ctx.fillStyle = side < 0 ? 'rgba(58,26,18,0.30)' : 'rgba(255,226,178,0.13)';
+          ctx.fill();
+          const stepShade = hash01(i * 3 + b, side > 0 ? 41 : 42);
+          ctx.fillStyle = stepShade < 0.5 ? 'rgba(40,20,14,0.12)' : 'rgba(255,240,210,0.08)';
+          ctx.fill();
+          ctx.beginPath(); ctx.moveTo(p3.x, p3.y); ctx.lineTo(p2.x, p2.y);
+          ctx.strokeStyle = leg.id === 'canyon' ? 'rgba(74,32,20,0.45)' : 'rgba(24,48,40,0.35)';
+          ctx.lineWidth = Math.max(1, Math.min(3, 240 / dz0));
+          ctx.stroke();
         }
       }
     }
@@ -292,7 +333,9 @@ export function createRenderer(canvas) {
       ctx.fillStyle = fill;
       ctx.fill();
     };
-    quad(x - halfWidthM, x + halfWidthM, zStart, zEnd, '#454b4e');
+    quad(x - halfWidthM - 6, x + halfWidthM + 6, zStart - 8, zEnd + 24, '#7d8a7a'); // apron shoulder
+    quad(x - halfWidthM, x + halfWidthM, zStart, zEnd, '#33393d');
+    quad(x - halfWidthM * 0.55, x + halfWidthM * 0.55, zStart, zEnd, '#454e52'); // worn centre
     quad(x - halfWidthM, x - halfWidthM + 2.2, zStart, zEnd, '#f5f2e6');
     quad(x + halfWidthM - 2.2, x + halfWidthM, zStart, zEnd, '#f5f2e6');
     // Threshold piano keys.
@@ -300,6 +343,13 @@ export function createRenderer(canvas) {
       const kx = x - halfWidthM + 4 + i * ((halfWidthM * 2 - 8) / 6);
       quad(kx, kx + 4.6, zStart + 14, zStart + 62, '#ffffff');
     }
+    // Touchdown-zone bars either side of the centreline.
+    for (const dzOff of [150, 230]) {
+      quad(x - halfWidthM + 5, x - 6, zStart + dzOff, zStart + dzOff + 34, '#ffffff');
+      quad(x + 6, x + halfWidthM - 5, zStart + dzOff, zStart + dzOff + 34, '#ffffff');
+    }
+    // Glowing threshold bar the eye lands on first.
+    quad(x - halfWidthM, x + halfWidthM, zStart - 4, zStart + 12, '#ffcf4d');
     // Centreline dashes.
     for (let z = zStart + 110; z < zEnd - 60; z += 95) {
       quad(x - 1.4, x + 1.4, z, z + 42, '#ffffff');
@@ -309,14 +359,58 @@ export function createRenderer(canvas) {
       for (const side of [-1, 1]) {
         const p = proj.project(x + side * (halfWidthM + 7), altFt + 14, z);
         if (!p) continue;
-        const r = Math.max(1.6, 2.6 * p.scale * 0.32);
+        const r = Math.max(2.4, 4.4 * p.scale * 0.34);
         const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 4);
         glow.addColorStop(0, 'rgba(255,205,84,0.9)');
         glow.addColorStop(1, 'rgba(255,205,84,0)');
         ctx.fillStyle = glow;
         ctx.beginPath(); ctx.arc(p.x, p.y, r * 4, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ffdf8a';
+        ctx.fillStyle = '#fff0b3';
         ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(146,84,16,0.8)';
+        ctx.lineWidth = Math.max(1, r * 0.24);
+        ctx.stroke();
+      }
+    }
+    // Lantern arch over the touchdown point: the payoff gate of the run.
+    const archZ = zStart + 86;
+    const archR = halfWidthM + 10;
+    const archPts = [];
+    for (let i = 0; i <= 24; i += 1) {
+      const a = Math.PI - (i / 24) * Math.PI;
+      const pt = proj.project(x + Math.cos(a) * archR,
+        altFt + Math.sin(a) * archR * FT_PER_M, archZ);
+      if (pt) archPts.push(pt);
+    }
+    if (archPts.length > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.beginPath();
+      archPts.forEach((pt, i) => (i ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y)));
+      ctx.strokeStyle = 'rgba(255,190,60,0.40)';
+      ctx.lineWidth = Math.max(7, archPts[12].scale * 7);
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.restore();
+      ctx.beginPath();
+      archPts.forEach((pt, i) => (i ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y)));
+      ctx.strokeStyle = '#e8930c';
+      ctx.lineWidth = Math.max(3.5, archPts[12].scale * 3.4);
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      for (let i = 0; i < archPts.length; i += 2) {
+        const pt = archPts[i];
+        const br = Math.max(3, pt.scale * 3.1);
+        const glow = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, br * 3.4);
+        glow.addColorStop(0, 'rgba(255,214,100,0.85)');
+        glow.addColorStop(1, 'rgba(255,214,100,0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, br * 3.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff6c8';
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, br, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(146,84,16,0.85)';
+        ctx.lineWidth = Math.max(1, br * 0.26);
+        ctx.stroke();
       }
     }
   }
@@ -406,25 +500,37 @@ export function createRenderer(canvas) {
     const pulse = isNext && state.flareGlowS > 0
       ? 1 + Math.sin(state.timeS * 7) * 0.045 : 1;
     const rr = r * pulse;
-    // Warm halo, never brighter than the sky.
-    const halo = ctx.createRadialGradient(centre.x, centre.y, rr * 0.7, centre.x, centre.y, rr * 1.55);
+    // Additive bloom halo so the lantern reads at contact-sheet size.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const halo = ctx.createRadialGradient(centre.x, centre.y, rr * 0.62, centre.x, centre.y, rr * 1.7);
     halo.addColorStop(0, 'rgba(255,196,64,0)');
-    halo.addColorStop(0.55, `rgba(255,196,64,${isNext ? 0.34 : 0.16})`);
+    halo.addColorStop(0.52, `rgba(255,180,40,${isNext ? 0.42 : 0.20})`);
     halo.addColorStop(1, 'rgba(255,196,64,0)');
     ctx.fillStyle = halo;
-    ctx.beginPath(); ctx.arc(centre.x, centre.y, rr * 1.55, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(centre.x, centre.y, rr * 1.7, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
     // Glassy centre so terrain reads through the hoop.
     ctx.beginPath(); ctx.arc(centre.x, centre.y, rr, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(255,224,140,0.10)';
     ctx.fill();
-    // The hoop itself: thick gold band with a bright rim.
+    // Thick torus: dark outer rim, gold body, shaded inner rim, bright
+    // sunlit arc along the top — volume, not a thin outline.
     ctx.beginPath(); ctx.arc(centre.x, centre.y, rr, 0, Math.PI * 2);
-    ctx.lineWidth = Math.max(3, rr * 0.13);
-    ctx.strokeStyle = isNext ? '#f5a623' : 'rgba(245,166,35,0.75)';
+    ctx.lineWidth = Math.max(5, rr * 0.27);
+    ctx.strokeStyle = isNext ? '#a85e08' : 'rgba(168,94,8,0.8)';
     ctx.stroke();
-    ctx.beginPath(); ctx.arc(centre.x, centre.y, rr - ctx.lineWidth * 0.32, 0, Math.PI * 2);
-    ctx.lineWidth = Math.max(1.5, rr * 0.045);
-    ctx.strokeStyle = '#ffe9a8';
+    ctx.beginPath(); ctx.arc(centre.x, centre.y, rr, 0, Math.PI * 2);
+    ctx.lineWidth = Math.max(4, rr * 0.21);
+    ctx.strokeStyle = isNext ? '#f59e0b' : 'rgba(245,158,11,0.8)';
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(centre.x, centre.y, rr - rr * 0.105, 0, Math.PI * 2);
+    ctx.lineWidth = Math.max(2, rr * 0.055);
+    ctx.strokeStyle = 'rgba(146,84,16,0.65)';
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(centre.x, centre.y, rr + rr * 0.07, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.lineWidth = Math.max(2, rr * 0.07);
+    ctx.strokeStyle = '#fff0b3';
     ctx.stroke();
     // Lantern bulbs strung around the hoop.
     const bulbs = r < 30 ? 0 : 14;
@@ -432,12 +538,15 @@ export function createRenderer(canvas) {
       const a = (i / bulbs) * Math.PI * 2 + 0.22;
       const bx = centre.x + Math.cos(a) * rr;
       const by = centre.y + Math.sin(a) * rr;
-      const br = Math.max(2, rr * 0.075);
-      ctx.beginPath(); ctx.arc(bx, by, br * 1.9, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,214,100,0.45)';
+      const br = Math.max(3, rr * 0.115);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.beginPath(); ctx.arc(bx, by, br * 2.7, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,190,60,0.34)';
       ctx.fill();
+      ctx.restore();
       ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2);
-      ctx.fillStyle = '#fff0b3';
+      ctx.fillStyle = '#fff6c8';
       ctx.fill();
       ctx.strokeStyle = 'rgba(146,84,16,0.85)';
       ctx.lineWidth = Math.max(1, br * 0.28);
@@ -458,6 +567,56 @@ export function createRenderer(canvas) {
     ctx.globalAlpha = 1;
   }
 
+  // Near/far contrast: far ground melts into dawn fog, near ground deepens.
+  function drawDepthOverlay(state, proj) {
+    const grad = ctx.createLinearGradient(0, proj.horizonY, 0, H);
+    const leg = legAtZ(state.z);
+    grad.addColorStop(0, `${leg.fog}0.22)`);
+    grad.addColorStop(0.42, `${leg.fog}0)`);
+    grad.addColorStop(1, 'rgba(26,46,28,0.20)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, proj.horizonY, W, H - proj.horizonY);
+  }
+
+  // Hard offset shadow of the floatplane on the surface below: lower and
+  // darker when low, smaller and fainter when high. Sun is upper right, so
+  // the shadow falls down-left. This is what sells altitude in chase view.
+  function drawPlaneShadow(state) {
+    const leg = legAtZ(state.z);
+    const heightFt = Math.max(0, state.altFt - leg.floorFt);
+    const t = Math.max(0, Math.min(1, heightFt / 1400)); // 0 low .. 1 high
+    const alpha = 0.35 - t * 0.15;
+    const w = (W * 0.30) * (1 - t * 0.30);
+    const cx = W / 2 - W * (0.045 + t * 0.045);
+    const cy = H * (0.905 - t * 0.012);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(state.bankDeg * Math.PI / 180 * 0.55);
+    // Soft edge: same silhouette stamped a few times, growing and fainter.
+    for (const [grow, a] of [[1.10, 0.35], [1.05, 0.55], [1, 1]]) {
+      ctx.fillStyle = `rgba(18,42,40,${(alpha * a).toFixed(3)})`;
+      const hw = (w / 2) * grow;
+      ctx.beginPath(); // wing bar
+      ctx.moveTo(-hw, -H * 0.016 * grow);
+      ctx.lineTo(hw, -H * 0.016 * grow);
+      ctx.lineTo(hw * 0.94, H * 0.020 * grow);
+      ctx.lineTo(-hw * 0.94, H * 0.020 * grow);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath(); // fuselage + floats
+      ctx.ellipse(0, H * 0.010, w * 0.065 * grow, H * 0.038 * grow, 0, 0, Math.PI * 2);
+      ctx.fill();
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(side * w * 0.155, H * 0.024, w * 0.030 * grow, H * 0.026 * grow, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.beginPath(); // tailplane
+      ctx.ellipse(0, H * 0.046, w * 0.19 * grow, H * 0.011 * grow, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function draw(state) {
     const pal = skyPalette(state);
     const proj = projector(state);
@@ -465,6 +624,7 @@ export function createRenderer(canvas) {
     drawDistantRange(state, proj.horizonY);
     drawGround(state, pal, proj);
     drawSideFaces(state, proj);
+    drawDepthOverlay(state, proj);
     drawRunway(state, proj);
     drawScenery(state, proj);
     // Lantern reflection streak on the alpine lake.
@@ -489,6 +649,7 @@ export function createRenderer(canvas) {
       drawRing(state, proj, lanternRings[i], i === state.ringIndex);
     }
     drawParticles(state, proj);
+    drawPlaneShadow(state);
     drawFloatplane(ctx, W, H, state);
     if (state.mode === 'crashed') {
       ctx.fillStyle = `rgba(255,120,70,${Math.max(0, state.crashFlashS * 0.32).toFixed(3)})`;
@@ -511,17 +672,42 @@ export function drawFloatplane(ctx, W, H, state) {
   ctx.translate(cx, cy);
   ctx.rotate(state.bankDeg * Math.PI / 180 * 0.92);
   ctx.scale(s, s * (1 - Math.abs(state.pitch) * 0.06));
-  const outline = 'rgba(96,44,32,0.4)';
+  const outline = 'rgba(74,34,24,0.72)';
   ctx.lineJoin = 'round';
 
-  // Wingtip mist trails in a hard bank.
-  if (Math.abs(state.bankDeg) > 24) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-    ctx.lineWidth = 5;
+  // Wingtip contrail streaks: always streaming, stronger in a bank.
+  {
+    const bankBoost = Math.min(1, Math.abs(state.bankDeg) / 30);
     for (const side of [-1, 1]) {
+      for (const [off, alpha, width] of [[0, 0.34 + bankBoost * 0.3, 6], [10, 0.16 + bankBoost * 0.18, 10]]) {
+        ctx.strokeStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
+        ctx.lineWidth = width;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(side * (196 - off), -24);
+        ctx.quadraticCurveTo(side * (214 - off), 40, side * (176 - off), 132);
+        ctx.stroke();
+      }
+    }
+    // Exhaust puffs trailing from the cowl sides, phased by course time.
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 5; i += 1) {
+        const ph = ((state.timeS * 1.6 + i / 5) % 1 + 1) % 1;
+        const px = side * (34 + ph * 26);
+        const py = -58 + ph * 150;
+        ctx.beginPath();
+        ctx.arc(px, py, 5 + ph * 13, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(240,244,246,${(0.30 * (1 - ph)).toFixed(2)})`;
+        ctx.fill();
+      }
+    }
+    // Float wake foam streaks under the pontoons.
+    for (const side of [-1, 1]) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(side * 184, -26);
-      ctx.quadraticCurveTo(side * 205, 34, side * 168, 118);
+      ctx.moveTo(side * 66, 118);
+      ctx.quadraticCurveTo(side * 74, 150, side * 62, 182);
       ctx.stroke();
     }
   }
@@ -548,7 +734,7 @@ export function drawFloatplane(ctx, W, H, state) {
     floatGrad.addColorStop(1, '#c3ced2');
     ctx.fillStyle = floatGrad;
     ctx.fill();
-    ctx.strokeStyle = outline; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = outline; ctx.lineWidth = 3.4; ctx.stroke();
     ctx.beginPath(); // red float nose
     ctx.moveTo(fx, 8);
     ctx.quadraticCurveTo(fx + side * 17, 26, fx + side * 15, 44);
@@ -570,7 +756,14 @@ export function drawFloatplane(ctx, W, H, state) {
   wingGrad.addColorStop(1, '#dde5e8');
   ctx.fillStyle = wingGrad;
   ctx.fill();
-  ctx.strokeStyle = outline; ctx.lineWidth = 2.4; ctx.stroke();
+  ctx.strokeStyle = outline; ctx.lineWidth = 4; ctx.stroke();
+  // Wing trailing-edge shade so the span has thickness, not paper flatness.
+  ctx.beginPath();
+  ctx.moveTo(-208, -8); ctx.lineTo(-56, 10); ctx.lineTo(56, 10); ctx.lineTo(208, -8);
+  ctx.lineTo(208, 2); ctx.lineTo(56, 19); ctx.lineTo(-56, 19); ctx.lineTo(-208, 2);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(120,140,148,0.45)';
+  ctx.fill();
   for (const side of [-1, 1]) { // red wingtips
     ctx.beginPath();
     ctx.moveTo(side * 208, -42); ctx.lineTo(side * 152, -36);
@@ -606,7 +799,7 @@ export function drawFloatplane(ctx, W, H, state) {
   fuseGrad.addColorStop(1, '#bfcdd2');
   ctx.fillStyle = fuseGrad;
   ctx.fill();
-  ctx.strokeStyle = outline; ctx.lineWidth = 2.4; ctx.stroke();
+  ctx.strokeStyle = outline; ctx.lineWidth = 4; ctx.stroke();
   // Red cheatlines along the hull.
   for (const side of [-1, 1]) {
     ctx.beginPath();
@@ -618,6 +811,27 @@ export function drawFloatplane(ctx, W, H, state) {
     ctx.fillStyle = '#d23c2e';
     ctx.fill();
   }
+  // Fuselage volume: shaded right flank + bright spine highlight (3/4 feel).
+  ctx.beginPath();
+  ctx.moveTo(12, -92);
+  ctx.quadraticCurveTo(38, -80, 40, -30);
+  ctx.quadraticCurveTo(40, 30, 24, 74);
+  ctx.quadraticCurveTo(18, 92, 8, 100);
+  ctx.quadraticCurveTo(20, 30, 18, -40);
+  ctx.quadraticCurveTo(17, -78, 12, -92);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(130,155,165,0.38)';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-14, -90);
+  ctx.quadraticCurveTo(-20, -30, -16, 40);
+  ctx.quadraticCurveTo(-13, 78, -6, 98);
+  ctx.lineTo(-1, 98);
+  ctx.quadraticCurveTo(-9, 40, -11, -30);
+  ctx.quadraticCurveTo(-11, -72, -8, -90);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.fill();
   // Cabin windows + canopy.
   ctx.beginPath();
   ctx.ellipse(0, -46, 24, 30, 0, 0, Math.PI * 2);
@@ -648,7 +862,7 @@ export function drawFloatplane(ctx, W, H, state) {
   ctx.closePath();
   ctx.fillStyle = '#f4f8f9';
   ctx.fill();
-  ctx.strokeStyle = outline; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = outline; ctx.lineWidth = 3.4; ctx.stroke();
   for (const side of [-1, 1]) {
     ctx.beginPath();
     ctx.moveTo(side * 88, 78); ctx.lineTo(side * 62, 81);
@@ -669,10 +883,10 @@ export function drawFloatplane(ctx, W, H, state) {
   // Propeller: translucent disc, three blurred blades, red cowl + spinner.
   ctx.beginPath();
   ctx.ellipse(0, -92, 66, 14, 0, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(70,84,92,0.20)';
+  ctx.fillStyle = 'rgba(58,72,82,0.34)';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(70,84,92,0.4)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(52,66,76,0.68)';
+  ctx.lineWidth = 3.4;
   ctx.stroke();
   ctx.save();
   ctx.translate(0, -92);
@@ -686,7 +900,7 @@ export function drawFloatplane(ctx, W, H, state) {
     ctx.quadraticCurveTo(0, -88, -6, -80);
     ctx.quadraticCurveTo(-14, -34, 0, 0);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(52,62,68,0.62)';
+    ctx.fillStyle = 'rgba(40,50,58,0.80)';
     ctx.fill();
     ctx.restore();
   }

@@ -29,7 +29,7 @@ const SHOT_STATES = {
   },
   // Coastal finale: all 12 lit, on final approach to the lantern-edged strip.
   4: {
-    ringIndex: 12, z: 8250, x: 6,
+    ringIndex: 12, z: 8360, x: 4,
     altFt: 210, speedKt: 64, headingDeg: 90, timerS: 19,
     bankDeg: 3, pitch: -0.18, throttle: 0.3, flaresLeft: 1,
     boost01: 0.3, windKt: 7, timeS: 154, elapsedS: 151, propAngle: 1.9,
